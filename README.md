@@ -28,21 +28,26 @@ npm run dev
 {
   "version": 1,
   "type": "decks",
-  "decks": [{
-    "id": "my-book-001",
-    "name": "自分の単語帳",
-    "mode": "flash",
-    "cards": [{
-      "id": "word-001",
-      "number": 1,
-      "question": "example",
-      "answer": "例",
-      "explanation": "解説",
-      "related": "関連語",
-      "choices": [],
-      "distractors": []
-    }]
-  }]
+  "decks": [
+    {
+      "id": "my-book-001",
+      "name": "自分の単語帳",
+      "mode": "flash",
+      "coverage": { "start": 1, "end": 1, "pages": "p.12" },
+      "cards": [
+        {
+          "id": "word-001",
+          "number": 1,
+          "question": "example",
+          "answer": "例",
+          "explanation": "解説",
+          "related": "関連語",
+          "choices": [],
+          "distractors": []
+        }
+      ]
+    }
+  ]
 }
 ```
 
@@ -73,3 +78,9 @@ node tests/browser.mjs
 > 教材の画像・PDFから、読み取れた内容だけをJSONで出力してください。説明文やMarkdownのコード枠は付けないでください。versionは1、typeはdecks。decksは教材の配列です。各教材に固定のid、name、mode（flashまたはchoice）、cardsを入れてください。各カードには固定のid、number（整数）、question、answer、explanation、related、choices、distractorsを入れてください。choicesは元の４択を正解も含めて順番通りに、distractorsはその問題で誤答となる追加候補を３つ以上入れてください。暗記カードでは選択肢の配列を空にしてください。読み取れない問題は作らず、別途確認を求めてください。
 
 各ページを少しずつ処理し、問題番号と正解の対応を確認してから取り込むと確認しやすくなります。`id`を変えると別の教材・カードとして扱われるので、端末間で○×を移す場合は同じIDを維持してください。
+
+### 少しずつ追加する場合
+
+AIに「今回は何番から何番まで、何ページから何ページまでを作ったか」を `coverage` に書かせます。例は `"coverage": {"start": 101, "end": 150, "pages": "p.24-29"}` です。`cards` には今回作った問題だけを入れます。既存教材の `id` を使うか、インポート画面の「追加先」で既存教材を選びます。内容確認画面には範囲、追加数、同じ問題の件数が表示され、教材カードに取り込み済み範囲が残ります。既存と同じID・番号・問題・答えのカードはスキップします。同じ番号で内容が異なる場合は、誤って上書きしないよう取り込みを止めます。
+
+複数回に分けてAIに頼む際は、最初のJSONに書いた教材IDと各カードIDを維持してください。番号は教材内で一意にします。

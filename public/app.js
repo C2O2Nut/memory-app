@@ -5,6 +5,7 @@ import {
   parseRanges,
   selectCards,
   validateDeck,
+  mergeDeck,
   choicesFor,
   mergeMarks,
   sampleState,
@@ -39,6 +40,7 @@ let tab = "library",
   selectedAnswer = null;
 let month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let pendingImport = null;
+let importTarget = "auto";
 let saving = Promise.resolve();
 function save() {
   const snapshot = structuredClone(state);
@@ -115,7 +117,11 @@ function titleFor(key) {
 function scopeFor(key) {
   return key.startsWith("test:") ? key : "library";
 }
-function shell(content) {
+function shell(content, studying = false) {
+  if (studying) {
+    app.innerHTML = `<main class="study-main">${content}</main>`;
+    return;
+  }
   app.innerHTML = `<aside><a class="brand" href="/">余白<span>学習ノート</span></a><nav>${[
     ["library", "▤", "一覧"],
     ["quiz", "✓", "小テスト"],
@@ -144,7 +150,7 @@ function render() {
 }
 function deckCard(deck, index) {
   const key = "deck:" + deck.id;
-  return `<article class="deck-card tone-${index % 4}" ${deck.cover ? `style="background-image:linear-gradient(90deg,rgba(255,255,255,.94),rgba(255,255,255,.72)),url('${deck.cover}')"` : ""}><div class="book-mark">${deck.mode === "choice" ? "選択問題" : "暗記カード"}</div><div class="card-body"><h2>${escape(deck.name)}</h2><button class="condition" data-action="configure" data-key="${escape(key)}">${deck.cards.length}問 · 全範囲 · 絞り込みなし <span>調整 ↗</span></button><p class="muted">${deck.mode === "choice" ? "選んで答える" : "タップして答えを確認"}</p></div><div class="card-actions"><button class="study-button" data-action="quick-start" data-key="${escape(key)}" aria-label="${escape(deck.name)}を学習">学習する →</button>${state.sessions[key] ? `<button data-action="resume" data-key="${escape(key)}">続きから</button>` : ""}<button class="subtle" data-action="deck-edit" data-id="${escape(deck.id)}">教材設定</button></div></article>`;
+  return `<article class="deck-card tone-${index % 4}" ${deck.cover ? `style="background-image:linear-gradient(90deg,rgba(255,255,255,.94),rgba(255,255,255,.72)),url('${deck.cover}')"` : ""}><div class="book-mark">${deck.mode === "choice" ? "選択問題" : "暗記カード"}</div><div class="card-body"><h2>${escape(deck.name)}</h2><button class="condition" data-action="configure" data-key="${escape(key)}">${deck.cards.length}問 · 全範囲 · 絞り込みなし <span>調整 ↗</span></button><p class="muted">${deck.mode === "choice" ? "選んで答える" : "タップして答えを確認"}${deck.imports?.length ? ` · 取込済み ${deck.imports.map((part) => `${part.start}〜${part.end}`).join("、")}` : ""}</p></div><div class="card-actions"><button class="study-button" data-action="quick-start" data-key="${escape(key)}" aria-label="${escape(deck.name)}を学習">学習する →</button>${state.sessions[key] ? `<button data-action="resume" data-key="${escape(key)}">続きから</button>` : ""}<button class="subtle" data-action="deck-edit" data-id="${escape(deck.id)}">教材設定</button></div></article>`;
 }
 function libraryView() {
   return `<section class="welcome"><div><span class="eyebrow">今日の学び</span><h2>覚える時間に、<br>少しの余白を。</h2><p>範囲を選んで、さっそく始めましょう。</p></div><div class="paper-stack" aria-hidden="true"><div class="paper back"></div><div class="paper front">remember<small>覚えている</small><span>○ ○ ○</span></div></div></section><div class="section-heading"><h2>すべての教材 <span>${state.decks.length}</span></h2><button data-action="transfer">インポート・エクスポート ↗</button></div><div class="deck-list">${state.decks.map(deckCard).join("")}</div><p class="footnote">最初の３冊はオリジナルのサンプル教材です。自分の教材を追加して使えます。</p>`;
@@ -188,7 +194,30 @@ function optionGroup(name, label, choices) {
 function configure(key) {
   const parts = partsFor(key);
   showDialog(
-    `<h2>${escape(titleFor(key))}</h2><p class="muted">新しく始める範囲と出題方法</p><form id="study-form" data-key="${escape(key)}">${parts.map((p, i) => `<fieldset><legend>${escape(deckById(p.deckId).name)}</legend>${p.ranges.map(([a, b], j) => `<div class="range-row" data-part="${i}" data-range="${j}"><label><input type="checkbox" checked class="include-range"> ${a}〜${b}を含める</label><div class="range-values"><label>開始 <input type="number" class="range-start" min="${a}" max="${b}" value="${a}" required></label><label>終了 <input type="number" class="range-end" min="${a}" max="${b}" value="${b}" required></label></div><input aria-label="開始番号のスライダー" type="range" class="slider-start" min="${a}" max="${b}" value="${a}"><input aria-label="終了番号のスライダー" type="range" class="slider-end" min="${a}" max="${b}" value="${b}"></div>`).join("")}</fieldset>`).join("")}${optionGroup("filter", "○×で絞り込む", [["all", "すべて"], ["circle", "○で絞る"], ["cross", "×で絞る"]])}${optionGroup("threshold", "印がいくつ以上", [["1", "１以上"], ["2", "２以上"], ["3", "３以上"], ["4", "４以上（×）"]])}${optionGroup("order", "出題順", [["ordered", "順番に"], ["random", "ランダム"]])}${optionGroup("mode", "学習形式", [["default", "教材の設定"], ["flash", "暗記カード"], ["choice", "四択"]])}${optionGroup("alternate", "四択の選択肢", [["original", "教材通り"], ["random", "追加候補から選ぶ"]])}<p class="muted">四択の選択肢が不足する問題は暗記カードで出題します。</p><button class="primary wide">新しく始める</button></form>${state.sessions[key] ? `<button class="wide" data-action="resume" data-key="${escape(key)}">保存した続きから再開</button>` : ""}`,
+    `<h2>${escape(titleFor(key))}</h2><p class="muted">新しく始める範囲と出題方法</p><form id="study-form" data-key="${escape(key)}">${parts.map((p, i) => `<fieldset><legend>${escape(deckById(p.deckId).name)}</legend>${p.ranges.map(([a, b], j) => `<div class="range-row" data-part="${i}" data-range="${j}"><label><input type="checkbox" checked class="include-range"> ${a}〜${b}を含める</label><div class="range-values"><label>開始 <input type="number" class="range-start" min="${a}" max="${b}" value="${a}" required></label><label>終了 <input type="number" class="range-end" min="${a}" max="${b}" value="${b}" required></label></div><input aria-label="開始番号のスライダー" type="range" class="slider-start" min="${a}" max="${b}" value="${a}"><input aria-label="終了番号のスライダー" type="range" class="slider-end" min="${a}" max="${b}" value="${b}"></div>`).join("")}</fieldset>`).join("")}${optionGroup(
+      "filter",
+      "○×で絞り込む",
+      [
+        ["all", "すべて"],
+        ["circle", "○で絞る"],
+        ["cross", "×で絞る"],
+      ],
+    )}${optionGroup("threshold", "印がいくつ以上", [
+      ["1", "１以上"],
+      ["2", "２以上"],
+      ["3", "３以上"],
+      ["4", "４以上（×）"],
+    ])}${optionGroup("order", "出題順", [
+      ["ordered", "順番に"],
+      ["random", "ランダム"],
+    ])}${optionGroup("mode", "学習形式", [
+      ["default", "教材の設定"],
+      ["flash", "暗記カード"],
+      ["choice", "四択"],
+    ])}${optionGroup("alternate", "四択の選択肢", [
+      ["original", "教材通り"],
+      ["random", "追加候補から選ぶ"],
+    ])}<p class="muted">四択の選択肢が不足する問題は暗記カードで出題します。</p><button class="primary wide">新しく始める</button></form>${state.sessions[key] ? `<button class="wide" data-action="resume" data-key="${escape(key)}">保存した続きから再開</button>` : ""}`,
   );
 }
 function start(
@@ -250,14 +279,31 @@ function markControls(item, scope, previous = false) {
     .join("")}</div>`;
 }
 function renderStudy() {
-  const session = state.sessions[active],
-    item = session.items[session.index],
-    deck = deckById(item.deckId),
-    card = deck.cards.find((c) => c.id === item.cardId);
-  const seen = session.seen.length,
-    total = session.items.length;
+  const session = state.sessions[active];
+  const item = session.items[session.index];
+  const deck = deckById(item.deckId);
+  const card = deck.cards.find((candidate) => candidate.id === item.cardId);
+  const seen = session.seen.length;
+  const total = session.items.length;
+  const choiceButtons = item.choices
+    .map(
+      (choice, index) =>
+        `<button data-action="answer" data-choice="${index}" class="${revealed && choice === card.answer ? "correct" : ""} ${selectedAnswer === index && choice !== card.answer ? "incorrect" : ""}" ${revealed ? "disabled" : ""}>${escape(choice)}</button>`,
+    )
+    .join("");
+  const answer = revealed
+    ? `<div class="answer"><span>${selectedAnswer !== null ? (item.choices[selectedAnswer] === card.answer ? "正解" : "答えを確認") : "答え"}</span><h2>${escape(card.answer)}</h2>${card.explanation ? `<p>${escape(card.explanation)}</p>` : ""}${card.related ? `<p class="related">関連 · ${escape(card.related)}</p>` : ""}</div>`
+    : "";
+  const advanceAction = revealed || item.choices.length ? "next" : "reveal";
+  const advanceLabel =
+    revealed || item.choices.length
+      ? session.index === total - 1
+        ? "学習を終える"
+        : "次の問題 →"
+      : "タップして答えを見る";
   shell(
-    `<div class="study-top"><button data-action="leave">← 学習を中断</button><span>${escape(titleFor(active))}</span><span>${session.index + 1}問目 / ${total}問</span></div><div class="progress-label"><span>確認済み ${seen} / ${total}問</span><strong>残り${total - seen}問</strong></div><progress value="${seen}" max="${total}" aria-label="学習の進捗"></progress><div class="study-heading"><p>${escape(deck.name)} · No. ${card.number}</p>${markControls(item, scopeFor(active))}</div><section class="flashcard"><p class="eyebrow">${item.choices.length ? "答えを選んでください" : "思い出してから、答えを確認"}</p><h1>${escape(card.question)}</h1>${item.choices.length ? `<div class="choices">${item.choices.map((choice, i) => `<button data-action="answer" data-choice="${i}" class="${revealed && choice === card.answer ? "correct" : ""} ${selectedAnswer === i && choice !== card.answer ? "incorrect" : ""}" ${revealed ? "disabled" : ""}>${escape(choice)}</button>`).join("")}</div>` : ""}${revealed ? `<div class="answer"><span>${selectedAnswer !== null ? (item.choices[selectedAnswer] === card.answer ? "正解" : "答えを確認") : "答え"}</span><h2>${escape(card.answer)}</h2>${card.explanation ? `<p>${escape(card.explanation)}</p>` : ""}${card.related ? `<p class="related">関連 · ${escape(card.related)}</p>` : ""}</div>` : !item.choices.length ? '<button class="reveal" data-action="reveal">タップして答えを見る ↓</button>' : ""}</section><div class="study-bottom"><div><button data-action="previous" ${session.index === 0 ? "disabled" : ""}>← 前の問題</button><button class="subtle" data-action="previous-mark" ${session.index === 0 ? "disabled" : ""}>前の○×を編集</button></div><button class="primary" data-action="next">${session.index === total - 1 ? "学習を終える" : "次の問題 →"}</button></div><p class="footnote">○×は手動です。選択中の最後のボックスをもう一度押すと０に戻ります。</p>`,
+    `<div class="study-layout"><div class="study-top"><button data-action="leave">← 学習を中断</button><span>${escape(titleFor(active))}</span><span>${session.index + 1} / ${total}</span></div><div class="study-progress"><span>残り${total - seen}問</span><progress value="${seen}" max="${total}" aria-label="学習の進捗"></progress></div><section class="flashcard"><p class="eyebrow">${escape(deck.name)} · ${card.number}</p><h1>${escape(card.question)}</h1>${item.choices.length && !revealed ? `<div class="choices">${choiceButtons}</div>` : answer}<button class="study-advance" data-action="${advanceAction}" ${item.choices.length && !revealed ? "disabled" : ""}>${item.choices.length && !revealed ? "答えを選んでください" : advanceLabel}</button></section><div class="study-tools"><div class="study-heading">${markControls(item, scopeFor(active))}</div><div class="study-bottom"><button data-action="previous" ${session.index === 0 ? "disabled" : ""}>← 前の問題</button><button class="subtle" data-action="previous-mark" ${session.index === 0 ? "disabled" : ""}>前の○×を編集</button></div></div></div>`,
+    true,
   );
 }
 function reveal(choice = null) {
@@ -304,8 +350,9 @@ const template = {
 };
 function importDialog() {
   pendingImport = null;
+  importTarget = "auto";
   showDialog(
-    `<h2>教材をインポート</h2><p>固定形式のJSONを貼り付けるか、ファイルを選んでください。</p><button data-action="template">テンプレートを入れる</button> <button data-action="ai-prompt">AI用の抽出指示を表示</button> <button data-action="format-guide">入力形式を見る</button><form id="import-form"><label>JSONデータ<textarea name="json" rows="9" required placeholder='{"version":1,"type":"decks","decks":[…]}'></textarea></label><label>ファイルから読み込む<input type="file" accept=".json,application/json" data-file="import"></label><label>学習形式<select name="mode"><option value="preserve">データの設定を使う</option><option value="flash">暗記カード</option><option value="choice">四択</option></select></label><button class="primary wide">内容を確認</button></form><div id="import-preview"></div>`,
+    `<h2>教材をインポート</h2><p>JSONを貼り付けるか、ファイルを選んでください。少しずつ同じ教材へ追加できます。</p><button data-action="template">テンプレートを入れる</button> <button data-action="ai-prompt">AI用の抽出指示を表示</button> <button data-action="format-guide">入力形式を見る</button><form id="import-form"><label>JSONデータ<textarea name="json" rows="9" required placeholder='{"version":1,"type":"decks","decks":[…]}'></textarea></label><label>ファイルから読み込む<input type="file" accept=".json,application/json" data-file="import"></label><label>追加先<select name="target"><option value="auto">JSONの教材IDで自動判定</option>${state.decks.map((deck) => `<option value="${escape(deck.id)}">${escape(deck.name)}に追加</option>`).join("")}</select></label><label>学習形式<select name="mode"><option value="preserve">データの設定を使う</option><option value="flash">暗記カード</option><option value="choice">四択</option></select></label><button class="primary wide">内容を確認</button></form><div id="import-preview"></div>`,
   );
 }
 function transferDialog() {
@@ -454,9 +501,12 @@ async function handleAction(button) {
   if (action === "template")
     modal.querySelector("textarea").value = JSON.stringify(template, null, 2);
   if (action === "format-guide") {
-    showDialog(`<h2>AIに教材を読み取ってもらう形式</h2><p>教材のページ画像やPDFを、利用するAIに渡します。下の指示文をコピーして一緒に送り、返ってきたJSONを「教材を追加」に貼り付けてください。</p><textarea readonly rows="11" id="ai-guide"></textarea><button data-action="copy-guide">指示文をコピー</button><p>問題番号・問題・正解は必須です。四択なら choices に元の４択を正解を含めて並べ、distractors に追加の誤答候補を３個以上入れます。読めない箇所は推測で補わず、AIに確認を求めてください。</p><button data-action="import" class="primary wide">教材を追加する</button>`);
-    modal.querySelector("#ai-guide").value = `教材の画像・PDFから、読み取れた内容だけをJSONで出力してください。説明文やMarkdownのコード枠は付けないでください。
-versionは1、typeはdecks。decksは教材の配列です。各教材に固定のid、name、mode（flashまたはchoice）、cardsを入れてください。各カードには固定のid、number（整数）、question、answer、explanation、related、choices、distractorsを入れてください。choicesは元の４択を正解も含めて順番通りに、distractorsはその問題で誤答となる追加候補を３つ以上入れてください。暗記カードでは選択肢の配列を空にしてください。読み取れない問題は作らず、最後に別途確認を求めてください。
+    showDialog(
+      `<h2>AIに教材を読み取ってもらう形式</h2><p>教材のページ画像やPDFを、利用するAIに渡します。下の指示文をコピーして一緒に送り、返ってきたJSONを「教材を追加」に貼り付けてください。</p><textarea readonly rows="11" id="ai-guide"></textarea><button data-action="copy-guide">指示文をコピー</button><p>問題番号・問題・正解は必須です。四択なら choices に元の４択を正解を含めて並べ、distractors に追加の誤答候補を３個以上入れます。読めない箇所は推測で補わず、AIに確認を求めてください。</p><button data-action="import" class="primary wide">教材を追加する</button>`,
+    );
+    modal.querySelector("#ai-guide").value =
+      `教材の画像・PDFから、読み取れた内容だけをJSONで出力してください。説明文やMarkdownのコード枠は付けないでください。
+versionは1、typeはdecks。decksは教材の配列です。各教材に固定のid、name、mode（flashまたはchoice）、cardsを入れてください。今回作成した範囲をcoverage:{start:開始番号,end:終了番号,pages:"ページ範囲"}に書いてください。既存教材に追加するときは同じ教材idを使い、今回作った問題だけをcardsに入れてください。各カードには固定のid、number（整数）、question、answer、explanation、related、choices、distractorsを入れてください。choicesは元の４択を正解も含めて順番通りに、distractorsはその問題で誤答となる追加候補を３つ以上入れてください。暗記カードでは選択肢の配列を空にしてください。読み取れない問題は作らず、最後に別途確認を求めてください。
 以下を形式の見本にしてください。
 ${JSON.stringify(template, null, 2)}`;
   }
@@ -466,25 +516,34 @@ ${JSON.stringify(template, null, 2)}`;
   }
   if (action === "ai-prompt") {
     modal.querySelector("textarea").value =
-      `提供した教材から問題を抽出し、次のJSON形式だけで出力してください。番号と正解を確認し、読めない内容を推測で補わず報告してください。idは教材内で一意にし、更新時にも維持してください。modeはflashまたはchoice。choicesは問題集に載っている順番の４つの選択肢（正解を含む）、distractorsはその問題で明確に不正解となる追加候補３つ以上です。単語カードでは両方を空配列にしてください。解説や関連語がある場合はexplanationとrelatedに文字列で入れてください。\n${JSON.stringify(template, null, 2)}`;
+      `提供した教材から問題を抽出し、次のJSON形式だけで出力してください。番号と正解を確認し、読めない内容を推測で補わず報告してください。今回作った番号とページをcoverageに書いてください。既存教材に追加するなら同じ教材idで今回分だけを書いてください。idは教材内で一意にし、更新時にも維持してください。modeはflashまたはchoice。choicesは問題集に載っている順番の４つの選択肢（正解を含む）、distractorsはその問題で明確に不正解となる追加候補３つ以上です。単語カードでは両方を空配列にしてください。解説や関連語がある場合はexplanationとrelatedに文字列で入れてください。\n${JSON.stringify(template, null, 2)}`;
     toast("抽出指示を表示しました。コピーしてAIに渡してください。");
   }
   if (action === "confirm-import") {
     if (!pendingImport) return;
-    for (const deck of pendingImport) {
-      const index = state.decks.findIndex((d) => d.id === deck.id);
-      if (index >= 0) state.decks[index] = deck;
-      else state.decks.push(deck);
+    const changed = new Set();
+    let added = 0;
+    for (const incoming of pendingImport) {
+      const targetId = importTarget === "auto" ? incoming.id : importTarget;
+      const index = state.decks.findIndex((deck) => deck.id === targetId);
+      if (index >= 0) {
+        const result = mergeDeck(state.decks[index], incoming);
+        state.decks[index] = result.deck;
+        added += result.added;
+        if (result.added) changed.add(targetId);
+      } else {
+        state.decks.push(incoming);
+        added += incoming.cards.length;
+      }
     }
-    // Updated question data invalidates resumable choices and ranges for affected decks.
-    const ids = new Set(pendingImport.map((d) => d.id));
-    for (const [id, session] of Object.entries(state.sessions))
-      if (session.items.some((item) => ids.has(item.deckId)))
+    for (const [id, session] of Object.entries(state.sessions)) {
+      if (session.items.some((item) => changed.has(item.deckId)))
         delete state.sessions[id];
+    }
     await save();
     modal.close();
     render();
-    toast(`${pendingImport.length}冊の教材を取り込みました。`);
+    toast(`${pendingImport.length}冊に${added}問を追加しました。`);
     pendingImport = null;
   }
   if (action === "export-string") {
@@ -562,12 +621,10 @@ document.addEventListener("submit", async (event) => {
       start(form.dataset.key, parts, Object.fromEntries(data));
     }
     if (form.id === "test-form") {
-      const parts = data
-        .getAll("deck")
-        .map((deckId) => ({
-          deckId,
-          ranges: parseRanges(data.get("range-" + deckId)),
-        }));
+      const parts = data.getAll("deck").map((deckId) => ({
+        deckId,
+        ranges: parseRanges(data.get("range-" + deckId)),
+      }));
       if (!parts.length) throw new Error("教材を１つ以上選んでください。");
       for (const p of parts)
         for (const [a, b] of p.ranges)
@@ -602,13 +659,48 @@ document.addEventListener("submit", async (event) => {
         !payload.decks.length
       )
         throw new Error("version:1、type:decks、decks配列を指定してください。");
-      pendingImport = payload.decks.map(validateDeck);
-      if (new Set(pendingImport.map((d) => d.id)).size !== pendingImport.length)
+      importTarget = data.get("target");
+      if (importTarget !== "auto" && payload.decks.length !== 1)
+        throw new Error("既存教材への追加は、１冊分のJSONを指定してください。");
+      pendingImport = payload.decks.map((raw) => {
+        const deck = validateDeck(raw);
+        if (raw.coverage) {
+          const { start, end, pages } = raw.coverage;
+          if (
+            !Number.isInteger(start) ||
+            !Number.isInteger(end) ||
+            start < 1 ||
+            end < start ||
+            (pages !== undefined && typeof pages !== "string") ||
+            deck.cards.some((card) => card.number < start || card.number > end)
+          )
+            throw new Error(
+              "今回の範囲と問題番号が一致しません。coverageを確認してください。",
+            );
+        }
+        return deck;
+      });
+      if (
+        new Set(pendingImport.map((deck) => deck.id)).size !==
+        pendingImport.length
+      )
         throw new Error("教材IDが重複しています。");
       if (data.get("mode") !== "preserve")
-        pendingImport.forEach((d) => (d.mode = data.get("mode")));
+        pendingImport.forEach((deck) => (deck.mode = data.get("mode")));
+      const previews = pendingImport.map((deck, index) => {
+        const source = payload.decks[index].coverage;
+        const targetId = importTarget === "auto" ? deck.id : importTarget;
+        const existing = state.decks.find((item) => item.id === targetId);
+        const result = existing
+          ? mergeDeck(existing, deck)
+          : { added: deck.cards.length, skipped: 0 };
+        const coverage = source
+          ? `${source.start}〜${source.end}${source.pages ? ` · ${escape(source.pages)}` : ""}`
+          : `${Math.min(...deck.cards.map((card) => card.number))}〜${Math.max(...deck.cards.map((card) => card.number))}`;
+        return `<p>${escape(existing?.name || deck.name)} · 今回 ${coverage}</p><p>追加 ${result.added}問 · 同じ問題 ${result.skipped}問</p><small>四択の候補不足 ${deck.cards.filter((card) => !choicesFor(card, false).length).length}問 · 追加候補不足 ${deck.cards.filter((card) => !choicesFor(card, true).length).length}問</small>`;
+      });
       document.querySelector("#import-preview").innerHTML =
-        `<h3>取り込み内容</h3>${pendingImport.map((d) => `<p>${escape(d.name)} · ${d.cards.length}問 ${state.decks.some((x) => x.id === d.id) ? "（既存教材を更新）" : ""}</p><small>四択の候補不足 ${d.cards.filter((c) => !choicesFor(c, false).length).length}問 · 追加候補不足 ${d.cards.filter((c) => !choicesFor(c, true).length).length}問</small>`).join("")}<button class="primary wide" data-action="confirm-import">この内容で取り込む</button>`;
+        `<h3>取り込み内容</h3>${previews.join("")}<button class="primary wide" data-action="confirm-import">この内容で取り込む</button>`;
     }
     if (form.id === "export-form") download(exportPayload(form));
     if (form.id === "marks-form") {

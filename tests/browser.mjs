@@ -22,17 +22,25 @@ assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
 await page.getByRole("button", { name: "表示色を切り替える" }).last().click();
 await page.getByRole("button", { name: "調整 ↗" }).first().click();
 await page.getByText("○で絞る", { exact: true }).click();
-assert.equal(await page.locator('input[name="filter"]:checked').inputValue(), "circle");
+assert.equal(
+  await page.locator('input[name="filter"]:checked').inputValue(),
+  "circle",
+);
 await page.getByRole("button", { name: "閉じる", exact: true }).click();
 
 await page
   .getByRole("button", { name: "英単語の小さなノートを学習", exact: true })
   .click();
+assert.equal(await page.locator("aside, nav").count(), 0);
+const advance = page.locator(".study-advance");
+const beforeReveal = await advance.boundingBox();
 await page.getByRole("button", { name: "○3", exact: true }).click();
 await page.getByRole("button", { name: "×4", exact: true }).click();
 await expect(page.locator("main .circle .filled")).toHaveCount(3);
 await expect(page.locator("main .cross .filled")).toHaveCount(4);
-await page.getByRole("button", { name: "タップして答えを見る" }).click();
+await advance.click();
+const afterReveal = await advance.boundingBox();
+assert.ok(Math.abs(beforeReveal.y - afterReveal.y) < 8);
 assert.ok(await page.getByText("残り7問", { exact: true }).isVisible());
 await page.getByRole("button", { name: "次の問題 →", exact: true }).click();
 await page.getByRole("button", { name: "前の○×を編集", exact: true }).click();
@@ -80,23 +88,68 @@ await page
 await page
   .getByRole("heading", { name: "自分の単語帳", exact: true })
   .waitFor();
+await page.getByRole("button", { name: "＋ 教材を追加", exact: true }).click();
+const partial = {
+  version: 1,
+  type: "decks",
+  decks: [
+    {
+      id: "separate-page",
+      name: "追加分",
+      mode: "flash",
+      coverage: { start: 2, end: 2, pages: "p.13" },
+      cards: [
+        { id: "word-002", number: 2, question: "second", answer: "２番" },
+      ],
+    },
+  ],
+};
+await page.locator("#import-form textarea").fill(JSON.stringify(partial));
+await page
+  .locator('#import-form select[name="target"]')
+  .selectOption("my-book-001");
+await page.getByRole("button", { name: "内容を確認", exact: true }).click();
+await expect(page.getByText("追加 1問 · 同じ問題 0問")).toBeVisible();
+await page
+  .getByRole("button", { name: "この内容で取り込む", exact: true })
+  .click();
+await page
+  .getByRole("button", { name: "自分の単語帳を学習", exact: true })
+  .click();
+await expect(page.getByText("残り2問", { exact: true })).toBeVisible();
+await page.getByRole("button", { name: "← 学習を中断", exact: true }).click();
+
 const other = await browser.newContext();
 const otherPage = await other.newPage();
 await otherPage.goto("http://localhost:3000");
-await otherPage.getByRole("button", { name: "⇄ データを移す", exact: true }).click();
+await otherPage
+  .getByRole("button", { name: "⇄ データを移す", exact: true })
+  .click();
 await otherPage.locator("#marks-form textarea").fill(code);
-await otherPage.getByRole("button", { name: "取り込み内容を確認", exact: true }).click();
+await otherPage
+  .getByRole("button", { name: "取り込み内容を確認", exact: true })
+  .click();
 await otherPage.getByRole("button", { name: "取り込む", exact: true }).click();
-await otherPage.getByRole("button", { name: "英単語の小さなノートを学習", exact: true }).click();
+await otherPage
+  .getByRole("button", { name: "英単語の小さなノートを学習", exact: true })
+  .click();
 await expect(otherPage.locator("main .circle .filled")).toHaveCount(3);
-await otherPage.getByRole("button", { name: "← 学習を中断", exact: true }).click();
+await otherPage
+  .getByRole("button", { name: "← 学習を中断", exact: true })
+  .click();
 await otherPage.getByRole("button", { name: "小テスト", exact: true }).click();
-await otherPage.getByRole("button", { name: "学習する →", exact: true }).click();
+await otherPage
+  .getByRole("button", { name: "学習する →", exact: true })
+  .click();
 await expect(otherPage.locator("main .circle .filled")).toHaveCount(2);
 await other.close();
-await page.getByRole("button", { name: "英文法の基礎を学習", exact: true }).click();
+await page
+  .getByRole("button", { name: "英文法の基礎を学習", exact: true })
+  .click();
 await page.getByRole("button", { name: "goes", exact: true }).click();
-await expect(page.locator(".choices .correct")).toHaveText("goes");
+await expect(
+  page.getByRole("heading", { name: "goes", exact: true }),
+).toBeVisible();
 await expect(page.locator("main .circle .filled")).toHaveCount(0);
 await page.getByRole("button", { name: "← 学習を中断", exact: true }).click();
 await page.evaluate(() => navigator.serviceWorker.ready);

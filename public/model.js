@@ -118,14 +118,52 @@ export function validateDeck(raw) {
     /^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(raw.cover)
       ? raw.cover
       : "";
+  const imports = Array.isArray(raw.imports) ? raw.imports : raw.coverage ? [raw.coverage] : [];
+  if (imports.some((part) => !part || !Number.isInteger(part.start) || !Number.isInteger(part.end) || part.start < 1 || part.end < part.start || (part.pages !== undefined && typeof part.pages !== "string")))
+    throw new Error("取り込み範囲を確認してください。");
   return {
     id: validateId(typeof raw.id === "string" && raw.id ? raw.id : uid()),
     name: raw.name.trim(),
     mode: raw.mode === "choice" ? "choice" : "flash",
     cover,
     cards,
+    imports,
   };
 }
+export function mergeDeck(existing, incoming) {
+  const merged = structuredClone(existing);
+  const byId = new Map(merged.cards.map((card) => [card.id, card]));
+  const byNumber = new Map(merged.cards.map((card) => [card.number, card]));
+  let added = 0;
+  let skipped = 0;
+  for (const card of incoming.cards) {
+    const sameId = byId.get(card.id);
+    const sameNumber = byNumber.get(card.number);
+    if (sameId || sameNumber) {
+      if (
+        sameId &&
+        sameNumber === sameId &&
+        sameId.question === card.question &&
+        sameId.answer === card.answer
+      ) {
+        skipped++;
+        continue;
+      }
+      throw new Error(
+        `${card.number}番は既存の問題と重複しています。番号と内容を確認してください。`,
+      );
+    }
+    merged.cards.push(card);
+    byId.set(card.id, card);
+    byNumber.set(card.number, card);
+    added++;
+  }
+  merged.cards.sort((a, b) => a.number - b.number);
+  if (added)
+    merged.imports = [...(merged.imports || []), ...(incoming.imports || [])];
+  return { deck: merged, added, skipped };
+}
+
 export function choicesFor(card, alternate) {
   const candidates = [
     ...new Set(alternate ? card.distractors : card.choices),

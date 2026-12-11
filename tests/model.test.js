@@ -74,3 +74,37 @@ test("import validation preserves identifiers and rejects missing answers and du
   );
   assert.throws(() => validateDeck({ ...deck, cards: [{ question: "a" }] }));
 });
+
+test("incremental pages append without losing existing cards or marks", async () => {
+  const { mergeDeck } = await import("../public/model.js");
+  const existing = sampleState().decks[0];
+  const incoming = validateDeck({
+    id: existing.id,
+    name: existing.name,
+    cards: [
+      {
+        id: existing.cards[0].id,
+        number: 1,
+        question: existing.cards[0].question,
+        answer: existing.cards[0].answer,
+      },
+      { id: "en-9", number: 10, question: "study", answer: "勉強する" },
+    ],
+  });
+  const result = mergeDeck(existing, incoming);
+  assert.equal(result.added, 1);
+  assert.equal(result.skipped, 1);
+  assert.equal(result.deck.cards.length, existing.cards.length + 1);
+  assert.equal(existing.cards.length, 8);
+  assert.throws(() =>
+    mergeDeck(
+      existing,
+      validateDeck({
+        name: "競合",
+        cards: [
+          { id: "different", number: 1, question: "違う", answer: "違う" },
+        ],
+      }),
+    ),
+  );
+});

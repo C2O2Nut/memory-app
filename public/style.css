@@ -962,18 +962,62 @@ dialog ~ #toast {
 }
 
 /* 選択肢を開かずに、その場で条件を変更できる。 */
-.option-group { margin: 16px 0; }
-.option-buttons { display: flex; flex-wrap: wrap; gap: 7px; }
-.option-buttons label { margin: 0; cursor: pointer; }
-.option-buttons input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.option-buttons span { display: block; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
-.option-buttons input:checked + span { background: var(--green); border-color: var(--green); color: #fff; }
-.option-buttons input:focus-visible + span { outline: 3px solid #7dba9c; outline-offset: 2px; }
-.mark-row > span { width: 42px; font-size: 12px; flex: none; }
-.mark { border: 0; background: transparent; width: 30px; font-size: 19px; }
-.mark:hover { background: var(--hover); }
-.mark-row.circle .mark.filled { background: transparent; color: #3b9062; }
-.mark-row.cross .mark.filled { background: transparent; color: #ba7258; }
+.option-group {
+  margin: 16px 0;
+}
+.option-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.option-buttons label {
+  margin: 0;
+  cursor: pointer;
+}
+.option-buttons input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.option-buttons span {
+  display: block;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.option-buttons input:checked + span {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+.option-buttons input:focus-visible + span {
+  outline: 3px solid #7dba9c;
+  outline-offset: 2px;
+}
+.mark-row > span {
+  width: 42px;
+  font-size: 12px;
+  flex: none;
+}
+.mark {
+  border: 0;
+  background: transparent;
+  width: 30px;
+  font-size: 19px;
+}
+.mark:hover {
+  background: var(--hover);
+}
+.mark-row.circle .mark.filled {
+  background: transparent;
+  color: #3b9062;
+}
+.mark-row.cross .mark.filled {
+  background: transparent;
+  color: #ba7258;
+}
 [data-theme="dark"] {
   color-scheme: dark;
   color: #e6e9e6;
@@ -987,24 +1031,213 @@ dialog ~ #toast {
   --hover: #29382f;
   --field: #18221d;
 }
-[data-theme="dark"] aside { background: #18231e; }
-[data-theme="dark"] .brand, [data-theme="dark"] .welcome h2 { color: #e9f1e8; }
-[data-theme="dark"] nav button.current { background: #315442; color: #f2f6ef; }
-[data-theme="dark"] .welcome, [data-theme="dark"] .empty { background: #203026; }
-[data-theme="dark"] .deck-card, [data-theme="dark"] .test-card, [data-theme="dark"] .flashcard { background-color: var(--surface); }
-[data-theme="dark"] .deck-card[style] { background-image: none !important; }
-[data-theme="dark"] .condition, [data-theme="dark"] .condition span { color: #b2d0b7; }
-[data-theme="dark"] .weekday, [data-theme="dark"] .calendar { background: #213027; }
-[data-theme="dark"] .day, [data-theme="dark"] .blank { background: #1b2720; }
-[data-theme="dark"] .event { background: #34513e; color: #f1f5ef; }
-[data-theme="dark"] .event.exam { background: #614d36; }
-[data-theme="dark"] .reveal { background: #2d4332; color: #e5f0e1; }
-[data-theme="dark"] .mark-row.circle .mark.filled { color: #8bddaa; }
-[data-theme="dark"] .mark-row.cross .mark.filled { color: #efad91; }
-[data-theme="dark"] .choices .correct { background: #28533a; color: #fff; }
-[data-theme="dark"] .choices .incorrect { background: #663c2e; color: #fff; }
-@media(max-width:640px) { [data-theme="dark"] aside { background: #18231ef5; } }
+[data-theme="dark"] aside {
+  background: #18231e;
+}
+[data-theme="dark"] .brand,
+[data-theme="dark"] .welcome h2 {
+  color: #e9f1e8;
+}
+[data-theme="dark"] nav button.current {
+  background: #315442;
+  color: #f2f6ef;
+}
+[data-theme="dark"] .welcome,
+[data-theme="dark"] .empty {
+  background: #203026;
+}
+[data-theme="dark"] .deck-card,
+[data-theme="dark"] .test-card,
+[data-theme="dark"] .flashcard {
+  background-color: var(--surface);
+}
+[data-theme="dark"] .deck-card[style] {
+  background-image: none !important;
+}
+[data-theme="dark"] .condition,
+[data-theme="dark"] .condition span {
+  color: #b2d0b7;
+}
+[data-theme="dark"] .weekday,
+[data-theme="dark"] .calendar {
+  background: #213027;
+}
+[data-theme="dark"] .day,
+[data-theme="dark"] .blank {
+  background: #1b2720;
+}
+[data-theme="dark"] .event {
+  background: #34513e;
+  color: #f1f5ef;
+}
+[data-theme="dark"] .event.exam {
+  background: #614d36;
+}
+[data-theme="dark"] .reveal {
+  background: #2d4332;
+  color: #e5f0e1;
+}
+[data-theme="dark"] .mark-row.circle .mark.filled {
+  color: #8bddaa;
+}
+[data-theme="dark"] .mark-row.cross .mark.filled {
+  color: #efad91;
+}
+[data-theme="dark"] .choices .correct {
+  background: #28533a;
+  color: #fff;
+}
+[data-theme="dark"] .choices .incorrect {
+  background: #663c2e;
+  color: #fff;
+}
+@media (max-width: 640px) {
+  [data-theme="dark"] aside {
+    background: #18231ef5;
+  }
+}
 
-.header-actions { display: flex; align-items: center; gap: 8px; }
-.theme-header { font-size: 12px; white-space: nowrap; }
-@media(max-width:640px) { .header-actions { flex-direction: column; align-items: flex-end; } .theme-header { padding: 6px 10px; } }
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.theme-header {
+  font-size: 12px;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .header-actions {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+  .theme-header {
+    padding: 6px 10px;
+  }
+}
+
+/* 学習中は教材の画面から離れ、問題と操作だけを表示する。 */
+.study-main {
+  margin: 0 auto;
+  max-width: 1080px;
+  padding: 34px clamp(18px, 5vw, 65px) 50px;
+}
+.study-layout {
+  max-width: 800px;
+  margin: 0 auto;
+}
+.study-layout .study-top {
+  margin-bottom: 22px;
+}
+.study-layout .study-top span:nth-child(2) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.study-progress {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 24px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.study-progress span {
+  white-space: nowrap;
+}
+.study-progress progress {
+  margin: 0;
+  flex: 1;
+}
+.study-layout .flashcard {
+  min-height: min(58vh, 560px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 38px clamp(22px, 4vw, 50px);
+}
+.study-layout .flashcard h1 {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  margin: 20px 0;
+  min-height: 80px;
+}
+.study-layout .flashcard .answer {
+  flex: 1;
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.study-layout .flashcard .choices {
+  flex: 1;
+  align-content: start;
+}
+.study-advance {
+  align-self: center;
+  width: min(100%, 340px);
+  min-height: 52px;
+  margin-top: 22px;
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+  font-weight: 600;
+}
+.study-advance:hover {
+  background: #194c3c;
+}
+.study-advance:disabled {
+  background: var(--soft);
+  border-color: var(--line);
+  color: var(--muted);
+}
+.study-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 20px;
+}
+.study-layout .study-heading {
+  margin: 0;
+}
+.study-layout .study-bottom {
+  display: flex;
+  margin: 0;
+  gap: 8px;
+}
+.study-layout .study-bottom button {
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .study-main {
+    padding: 18px 16px 28px;
+  }
+  .study-layout .study-top {
+    flex-wrap: nowrap;
+    margin-bottom: 14px;
+  }
+  .study-layout .study-top span:nth-child(2) {
+    order: initial;
+    width: auto;
+  }
+  .study-progress {
+    margin-bottom: 14px;
+  }
+  .study-layout .flashcard {
+    min-height: 54vh;
+    padding: 26px 20px;
+  }
+  .study-layout .flashcard h1 {
+    margin: 16px 0;
+  }
+  .study-tools {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .study-layout .study-heading {
+    justify-content: center;
+  }
+  .study-layout .study-bottom {
+    justify-content: space-between;
+  }
+}

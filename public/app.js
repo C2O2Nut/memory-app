@@ -346,6 +346,7 @@ function testEditor(id, date) {
 const template = {
   version: 1,
   type: "decks",
+  warnings: [],
   decks: [
     {
       id: "my-book-001",
@@ -358,7 +359,7 @@ const template = {
           number: 1,
           question: "example",
           answer: "例",
-          explanation: "必要に応じて解説を入力",
+          explanation: "右ページにある対応番号の解説を、改行を保って入力",
           related: "",
           choices: [],
           distractors: [],
@@ -553,11 +554,12 @@ async function handleAction(button) {
     modal.querySelector("textarea").value = JSON.stringify(template, null, 2);
   if (action === "format-guide") {
     showDialog(
-      `<h2>AIに教材を読み取ってもらう形式</h2><p>教材のページ画像やPDFを、利用するAIに渡します。下の指示文をコピーして一緒に送り、返ってきたJSONを「教材を追加」に貼り付けてください。</p><textarea readonly rows="11" id="ai-guide"></textarea><button data-action="copy-guide">指示文をコピー</button><p>問題番号・問題・正解は必須です。四択なら choices に元の４択を正解を含めて並べ、distractors に追加の誤答候補を３個以上入れます。読めない箇所は推測で補わず、AIに確認を求めてください。教材にある関連語を優先し、役立つ場合だけAIの補足を追加します。</p><button data-action="import" class="primary wide">教材を追加する</button>`,
+      `<h2>AIに教材を読み取ってもらう形式</h2><p>教材のページ画像やPDFを、利用するAIに渡します。下の指示文をコピーして一緒に送り、返ってきたJSONを「教材を追加」に貼り付けてください。</p><textarea readonly rows="11" id="ai-guide"></textarea><button data-action="copy-guide">指示文をコピー</button><p>問題番号・問題・正解は必須です。四択なら choices に元の４択を正解を含めて並べ、distractors に追加の誤答候補を３個以上入れます。写真のように左が問題・右が解説なら、番号を照合して右ページの説明を各問題のexplanationに省略せず入れます。読めない箇所はwarningsに残します。教材にある関連語を優先し、役立つ場合だけAIの補足を追加します。</p><button data-action="import" class="primary wide">教材を追加する</button>`,
     );
     modal.querySelector("#ai-guide").value =
       `教材の画像・PDFから問題と正解を正確に読み取り、JSONで出力してください。説明文やMarkdownのコード枠は付けないでください。
-versionは1、typeはdecks。decksは教材の配列です。各教材に固定のid、name、mode（flashまたはchoice）、cardsを入れてください。今回作成した範囲をcoverage:{start:開始番号,end:終了番号,pages:"ページ範囲"}に書いてください。既存教材に追加するときは同じ教材idを使い、今回作った問題だけをcardsに入れてください。各カードには固定のid、number（整数）、question、answer、explanation、related、choices、distractorsを入れてください。choicesは元の４択を正解も含めて順番通りに、distractorsはその問題で誤答となる追加候補を３つ以上入れてください。暗記カードでは選択肢の配列を空にしてください。relatedには、教材に載っている関連語・派生語・類義語・反意語・熟語があれば「教材記載: ...」と書いてください。教材に載っていなくても記憶の助けになる確かな関連があれば、必要なカードだけ１〜２件を「AI補足: ...」と明記して加えてください。関連がないカードは空文字にしてください。読み取れない問題や確信のない関連は作らず、最後に別途確認を求めてください。
+写真のように左ページが問題で右ページが解説なら、問題番号で必ず対応付けてください。各カードのexplanationには、右ページの同じ番号にある解説・和訳・正解の理由・語法・注意書き・例文を読み取れる限り省略せず入れ、改行も保ってください。説明を短く要約しないでください。別の問題の解説を混ぜないでください。
+versionは1、typeはdecks。トップレベルのwarningsには読めない番号、答えや右ページの解説が見つからない番号を文字列の配列で書いてください。decksは教材の配列です。各教材に固定のid、name、mode（flashまたはchoice）、cardsを入れてください。今回作成した範囲をcoverage:{start:開始番号,end:終了番号,pages:"ページ範囲"}に書いてください。既存教材に追加するときは同じ教材idを使い、今回作った問題だけをcardsに入れてください。各カードには固定のid、number（整数）、question、answer、explanation、related、choices、distractorsを入れてください。choicesは元の４択を正解も含めて順番通りに、distractorsはその問題で誤答となる追加候補を３つ以上入れてください。暗記カードでは選択肢の配列を空にしてください。relatedには、教材に載っている関連語・派生語・類義語・反意語・熟語があれば「教材記載: ...」と書いてください。教材に載っていなくても記憶の助けになる確かな関連があれば、必要なカードだけ１〜２件を「AI補足: ...」と明記して加えてください。関連がないカードは空文字にしてください。読み取れない問題や確信のない関連を推測で作らず、該当番号と不明な内容をwarningsに書いてください。
 以下を形式の見本にしてください。
 ${JSON.stringify(template, null, 2)}`;
   }
@@ -709,6 +711,12 @@ document.addEventListener("submit", async (event) => {
       importTarget = data.get("target");
       if (importTarget !== "auto" && payload.decks.length !== 1)
         throw new Error("既存教材への追加は、１冊分のJSONを指定してください。");
+      if (
+        payload.warnings !== undefined &&
+        (!Array.isArray(payload.warnings) ||
+          !payload.warnings.every((warning) => typeof warning === "string"))
+      )
+        throw new Error("warningsは文字列の配列にしてください。");
       pendingImport = payload.decks.map((raw) => {
         const deck = validateDeck(raw);
         if (raw.coverage) {
@@ -747,7 +755,7 @@ document.addEventListener("submit", async (event) => {
         return `<p>${escape(existing?.name || deck.name)} · 今回 ${coverage}</p><p>追加 ${result.added}問 · 同じ問題 ${result.skipped}問</p><small>四択の候補不足 ${deck.cards.filter((card) => !choicesFor(card, false).length).length}問 · 追加候補不足 ${deck.cards.filter((card) => !choicesFor(card, true).length).length}問</small>`;
       });
       document.querySelector("#import-preview").innerHTML =
-        `<h3>取り込み内容</h3>${previews.join("")}<button class="primary wide" data-action="confirm-import">この内容で取り込む</button>`;
+        `<h3>取り込み内容</h3>${previews.join("")}${payload.warnings?.length ? `<h3>確認が必要な箇所</h3><ul>${payload.warnings.map((warning) => `<li>${escape(warning)}</li>`).join("")}</ul>` : ""}<button class="primary wide" data-action="confirm-import">この内容で取り込む</button>`;
     }
     if (form.id === "export-form") download(exportPayload(form));
     if (form.id === "marks-form") {

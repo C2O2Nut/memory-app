@@ -1150,7 +1150,7 @@ dialog ~ #toast {
   flex: 1;
 }
 .study-layout .flashcard {
-  min-height: min(58vh, 560px);
+  height: min(70dvh, 620px);
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
@@ -1167,6 +1167,9 @@ dialog ~ #toast {
   flex: 1;
   border-top: 1px solid var(--line);
   padding-top: 15px;
+  min-height: 0;
+  overflow-y: auto;
+  text-align: left;
 }
 .study-layout .flashcard .choices {
   flex: 1;
@@ -1224,7 +1227,7 @@ dialog ~ #toast {
     margin-bottom: 14px;
   }
   .study-layout .flashcard {
-    min-height: 54vh;
+    height: 68dvh;
     padding: 26px 20px;
   }
   .study-layout .flashcard h1 {

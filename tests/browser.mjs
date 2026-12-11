@@ -86,11 +86,19 @@ await page
 const aiGuide = await page.locator("#ai-guide").inputValue();
 assert.ok(aiGuide.includes("coverage"));
 assert.ok(aiGuide.includes("AI補足"));
+assert.ok(aiGuide.includes("右ページ"));
 await page.getByRole("button", { name: "教材を追加する", exact: true }).click();
 await page
   .getByRole("button", { name: "JSONの見本を入れる", exact: true })
   .click();
+const importData = JSON.parse(
+  await page.locator("#import-form textarea").inputValue(),
+);
+importData.warnings = ["No. 3の解説が読めません"];
+importData.decks[0].cards[0].explanation = "右ページの詳しい説明\n".repeat(30);
+await page.locator("#import-form textarea").fill(JSON.stringify(importData));
 await page.getByRole("button", { name: "内容を確認", exact: true }).click();
+await expect(page.getByText("No. 3の解説が読めません")).toBeVisible();
 await page
   .getByRole("button", { name: "この内容で取り込む", exact: true })
   .click();
@@ -170,6 +178,11 @@ await page
   .click();
 await page.getByRole("button", { name: "タップして答えを見る" }).click();
 await page.getByRole("heading", { name: "例", exact: true }).waitFor();
+assert.ok(
+  await page
+    .locator(".answer")
+    .evaluate((element) => element.scrollHeight > element.clientHeight),
+);
 await page.setViewportSize({ width: 390, height: 844 });
 await page.screenshot({ path: "/tmp/memory-mobile.png", fullPage: true });
 assert.ok(

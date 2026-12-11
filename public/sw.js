@@ -1,4 +1,4 @@
-const CACHE = "yohaku-v8";
+const CACHE = "yohaku-v9";
 const FILES = [
   "./",
   "./index.html",

@@ -5,6 +5,7 @@ import {
   parseRanges,
   selectCards,
   choicesFor,
+  studyChoices,
   mergeMarks,
   validateDeck,
 } from "../public/model.js";
@@ -39,6 +40,19 @@ test("choices retain textbook order and alternate choices contain exactly one an
   assert.equal(new Set(choices).size, 4);
   assert.ok(choices.includes(card.answer));
   assert.deepEqual(choicesFor({ ...card, distractors: [] }, true), []);
+});
+test("written answers appear in flash study but not four-choice study", () => {
+  const original = sampleState().decks[2].cards[0];
+  const written = {
+    ...original,
+    choices: [],
+    distractors: ["go", "goes", "going"],
+  };
+  assert.deepEqual(studyChoices(original, "choice"), original.choices);
+  assert.equal(studyChoices(written, "choice"), null);
+  assert.deepEqual(studyChoices(written, "flash"), []);
+  assert.deepEqual(studyChoices(original, "flash"), []);
+  assert.equal(studyChoices({ ...original, distractors: [] }, "choice", true), null);
 });
 test("marks transfer skips missing decks, includes test metadata and rejects invalid marks atomically", () => {
   const state = sampleState();

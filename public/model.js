@@ -198,6 +198,18 @@ export function choicesFor(card, alternate) {
     return [...card.choices];
   return shuffle([card.answer, ...wrong]);
 }
+export function studyChoices(card, mode, alternate = false) {
+  if (mode !== "choice") return [];
+  // A written-answer card must never become a multiple-choice question just
+  // because extra distractors were imported for it.
+  if (
+    card.choices.length !== 4 ||
+    new Set(card.choices).size !== 4 ||
+    !card.choices.includes(card.answer)
+  ) return null;
+  const choices = choicesFor(card, alternate);
+  return choices.length === 4 ? choices : null;
+}
 export function mergeMarks(state, payload) {
   if (
     payload.version !== 1 ||

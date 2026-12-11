@@ -7,6 +7,7 @@ import {
   validateDeck,
   mergeDeck,
   choicesFor,
+  studyChoices,
   mergeMarks,
   sampleState,
 } from "./model.js";
@@ -216,7 +217,7 @@ function configure(key) {
     )}${optionGroup("order", "出題順", [
       ["ordered", "順番に"],
       ["random", "ランダム"],
-    ])}<div class="form-grid compact-settings"><label>学習形式<select name="mode"><option value="default">教材の設定</option><option value="flash">暗記カード</option><option value="choice">四択</option></select></label><label>四択の選択肢<select name="alternate"><option value="original">教材通り</option><option value="random">追加候補から選ぶ</option></select></label></div><p class="muted">四択の選択肢が不足する問題は暗記カードで出題します。</p><button class="primary wide">新しく始める</button></form>${state.sessions[key] ? `<button class="wide" data-action="resume" data-key="${escape(key)}">保存した続きから再開</button>` : ""}`,
+    ])}<div class="form-grid compact-settings"><label>学習形式<select name="mode"><option value="default">教材の設定</option><option value="flash">答えをめくる（全問）</option><option value="choice">四択（対応問題だけ）</option></select></label><label>四択の選択肢<select name="alternate"><option value="original">教材通り</option><option value="random">追加候補から選ぶ</option></select></label></div><p class="muted">四択では元の選択肢が４つある問題だけ出題します。追加候補から選ぶ場合、候補が足りない問題も除外します。答えをめくる形式では穴埋めも含めて全問出題します。</p><button class="primary wide">新しく始める</button></form>${state.sessions[key] ? `<button class="wide" data-action="resume" data-key="${escape(key)}">保存した続きから再開</button>` : ""}`,
   );
   syncFilterControls();
 }
@@ -256,23 +257,20 @@ function start(
     options.filter,
     Number(options.threshold),
   );
-  if (!items.length) {
-    toast("条件に合う問題がありません。範囲や○×の条件を変更してください。");
-    return;
-  }
-  if (options.order === "random") items = shuffle(items);
   items = items.map((item) => {
     const deck = deckById(item.deckId),
       card = deck.cards.find((c) => c.id === item.cardId);
     const mode = options.mode === "default" ? deck.mode : options.mode;
     return {
       ...item,
-      choices:
-        mode === "choice"
-          ? choicesFor(card, options.alternate === "random")
-          : [],
+      choices: studyChoices(card, mode, options.alternate === "random"),
     };
-  });
+  }).filter((item) => item.choices !== null);
+  if (!items.length) {
+    toast("条件に合う問題がありません。四択では選択肢のある問題だけ出題します。範囲や学習形式を確認してください。");
+    return;
+  }
+  if (options.order === "random") items = shuffle(items);
   state.sessions[key] = { items, index: 0, seen: [], parts, options };
   active = key;
   revealed = false;
@@ -554,12 +552,12 @@ async function handleAction(button) {
     modal.querySelector("textarea").value = JSON.stringify(template, null, 2);
   if (action === "format-guide") {
     showDialog(
-      `<h2>AIに教材を読み取ってもらう形式</h2><p>教材のページ画像やPDFを、利用するAIに渡します。下の指示文をコピーして一緒に送り、返ってきたJSONを「教材を追加」に貼り付けてください。</p><textarea readonly rows="11" id="ai-guide"></textarea><button data-action="copy-guide">指示文をコピー</button><p>問題番号・問題・正解は必須です。四択なら choices に元の４択を正解を含めて並べ、distractors に追加の誤答候補を３個以上入れます。写真のように左が問題・右が解説なら、番号を照合して右ページの説明を各問題のexplanationに省略せず入れます。読めない箇所はwarningsに残します。教材にある関連語を優先し、役立つ場合だけAIの補足を追加します。</p><button data-action="import" class="primary wide">教材を追加する</button>`,
+      `<h2>AIに教材を読み取ってもらう形式</h2><p>教材のページ画像やPDFを、利用するAIに渡します。下の指示文をコピーして一緒に送り、返ってきたJSONを「教材を追加」に貼り付けてください。</p><textarea readonly rows="11" id="ai-guide"></textarea><button data-action="copy-guide">指示文をコピー</button><p>問題番号・問題・正解は必須です。元から四択の問題だけ choices に４択を入れ、穴埋め・記述問題の choices と distractors は空にします。左の問題と右の解説を番号で照合し、説明を各問題のexplanationに入れます。読めない箇所はwarningsに残します。</p><button data-action="import" class="primary wide">教材を追加する</button>`,
     );
     modal.querySelector("#ai-guide").value =
       `教材の画像・PDFから問題と正解を正確に読み取り、JSONで出力してください。説明文やMarkdownのコード枠は付けないでください。
 写真のように左ページが問題で右ページが解説なら、問題番号で必ず対応付けてください。各カードのexplanationには、右ページの同じ番号にある解説・和訳・正解の理由・語法・注意書き・例文を読み取れる限り省略せず入れ、改行も保ってください。説明を短く要約しないでください。別の問題の解説を混ぜないでください。
-versionは1、typeはdecks。トップレベルのwarningsには読めない番号、答えや右ページの解説が見つからない番号を文字列の配列で書いてください。decksは教材の配列です。各教材に固定のid、name、mode（flashまたはchoice）、cardsを入れてください。今回作成した範囲をcoverage:{start:開始番号,end:終了番号,pages:"ページ範囲"}に書いてください。既存教材に追加するときは同じ教材idを使い、今回作った問題だけをcardsに入れてください。各カードには固定のid、number（整数）、question、answer、explanation、related、choices、distractorsを入れてください。choicesは元の４択を正解も含めて順番通りに、distractorsはその問題で誤答となる追加候補を３つ以上入れてください。暗記カードでは選択肢の配列を空にしてください。relatedには、教材に載っている関連語・派生語・類義語・反意語・熟語があれば「教材記載: ...」と書いてください。教材に載っていなくても記憶の助けになる確かな関連があれば、必要なカードだけ１〜２件を「AI補足: ...」と明記して加えてください。関連がないカードは空文字にしてください。読み取れない問題や確信のない関連を推測で作らず、該当番号と不明な内容をwarningsに書いてください。
+versionは1、typeはdecks。トップレベルのwarningsには読めない番号、答えや右ページの解説が見つからない番号を文字列の配列で書いてください。decksは教材の配列です。各教材に固定のid、name、mode（flashまたはchoice）、cardsを入れてください。四択と穴埋めが混在する教材のmodeはchoiceにしてください。今回作成した範囲をcoverage:{start:開始番号,end:終了番号,pages:"ページ範囲"}に書いてください。既存教材に追加するときは同じ教材idを使い、今回作った問題だけをcardsに入れてください。各カードには固定のid、number（整数）、question、answer、explanation、related、choices、distractorsを入れてください。元から四択の問題だけ、choicesに元の４択を正解も含めて順番通りに入れ、distractorsに追加の誤答候補があれば入れてください。穴埋め・記述問題は元の空欄をquestionに残し、answerに解答を入れ、choicesとdistractorsは空配列にしてください。穴埋めを勝手に四択へ変換しないでください。relatedには、教材に載っている関連語・派生語・類義語・反意語・熟語があれば「教材記載: ...」と書いてください。教材に載っていなくても記憶の助けになる確かな関連があれば、必要なカードだけ１〜２件を「AI補足: ...」と明記して加えてください。関連がないカードは空文字にしてください。読み取れない問題や確信のない関連を推測で作らず、該当番号と不明な内容をwarningsに書いてください。
 以下を形式の見本にしてください。
 ${JSON.stringify(template, null, 2)}`;
   }

@@ -83,7 +83,9 @@ await page.getByRole("button", { name: "＋ 教材を追加", exact: true }).cli
 await page
   .getByRole("button", { name: "AIに渡す指示文を見る・コピーする →" })
   .click();
-assert.ok((await page.locator("#ai-guide").inputValue()).includes("coverage"));
+const aiGuide = await page.locator("#ai-guide").inputValue();
+assert.ok(aiGuide.includes("coverage"));
+assert.ok(aiGuide.includes("AI補足"));
 await page.getByRole("button", { name: "教材を追加する", exact: true }).click();
 await page
   .getByRole("button", { name: "JSONの見本を入れる", exact: true })

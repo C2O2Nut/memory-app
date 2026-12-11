@@ -359,7 +359,7 @@ const template = {
           question: "example",
           answer: "例",
           explanation: "必要に応じて解説を入力",
-          related: "関連語・熟語",
+          related: "",
           choices: [],
           distractors: [],
         },
@@ -553,11 +553,11 @@ async function handleAction(button) {
     modal.querySelector("textarea").value = JSON.stringify(template, null, 2);
   if (action === "format-guide") {
     showDialog(
-      `<h2>AIに教材を読み取ってもらう形式</h2><p>教材のページ画像やPDFを、利用するAIに渡します。下の指示文をコピーして一緒に送り、返ってきたJSONを「教材を追加」に貼り付けてください。</p><textarea readonly rows="11" id="ai-guide"></textarea><button data-action="copy-guide">指示文をコピー</button><p>問題番号・問題・正解は必須です。四択なら choices に元の４択を正解を含めて並べ、distractors に追加の誤答候補を３個以上入れます。読めない箇所は推測で補わず、AIに確認を求めてください。</p><button data-action="import" class="primary wide">教材を追加する</button>`,
+      `<h2>AIに教材を読み取ってもらう形式</h2><p>教材のページ画像やPDFを、利用するAIに渡します。下の指示文をコピーして一緒に送り、返ってきたJSONを「教材を追加」に貼り付けてください。</p><textarea readonly rows="11" id="ai-guide"></textarea><button data-action="copy-guide">指示文をコピー</button><p>問題番号・問題・正解は必須です。四択なら choices に元の４択を正解を含めて並べ、distractors に追加の誤答候補を３個以上入れます。読めない箇所は推測で補わず、AIに確認を求めてください。教材にある関連語を優先し、役立つ場合だけAIの補足を追加します。</p><button data-action="import" class="primary wide">教材を追加する</button>`,
     );
     modal.querySelector("#ai-guide").value =
-      `教材の画像・PDFから、読み取れた内容だけをJSONで出力してください。説明文やMarkdownのコード枠は付けないでください。
-versionは1、typeはdecks。decksは教材の配列です。各教材に固定のid、name、mode（flashまたはchoice）、cardsを入れてください。今回作成した範囲をcoverage:{start:開始番号,end:終了番号,pages:"ページ範囲"}に書いてください。既存教材に追加するときは同じ教材idを使い、今回作った問題だけをcardsに入れてください。各カードには固定のid、number（整数）、question、answer、explanation、related、choices、distractorsを入れてください。choicesは元の４択を正解も含めて順番通りに、distractorsはその問題で誤答となる追加候補を３つ以上入れてください。暗記カードでは選択肢の配列を空にしてください。読み取れない問題は作らず、最後に別途確認を求めてください。
+      `教材の画像・PDFから問題と正解を正確に読み取り、JSONで出力してください。説明文やMarkdownのコード枠は付けないでください。
+versionは1、typeはdecks。decksは教材の配列です。各教材に固定のid、name、mode（flashまたはchoice）、cardsを入れてください。今回作成した範囲をcoverage:{start:開始番号,end:終了番号,pages:"ページ範囲"}に書いてください。既存教材に追加するときは同じ教材idを使い、今回作った問題だけをcardsに入れてください。各カードには固定のid、number（整数）、question、answer、explanation、related、choices、distractorsを入れてください。choicesは元の４択を正解も含めて順番通りに、distractorsはその問題で誤答となる追加候補を３つ以上入れてください。暗記カードでは選択肢の配列を空にしてください。relatedには、教材に載っている関連語・派生語・類義語・反意語・熟語があれば「教材記載: ...」と書いてください。教材に載っていなくても記憶の助けになる確かな関連があれば、必要なカードだけ１〜２件を「AI補足: ...」と明記して加えてください。関連がないカードは空文字にしてください。読み取れない問題や確信のない関連は作らず、最後に別途確認を求めてください。
 以下を形式の見本にしてください。
 ${JSON.stringify(template, null, 2)}`;
   }

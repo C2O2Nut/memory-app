@@ -22,6 +22,7 @@ assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
 await page.getByRole("button", { name: "表示色を切り替える" }).last().click();
 await page.getByRole("button", { name: "調整 ↗" }).first().click();
 await page.getByText("○で絞る", { exact: true }).click();
+await expect(page.getByText("○の数がいくつ以下")).toBeVisible();
 assert.equal(
   await page.locator('input[name="filter"]:checked').inputValue(),
   "circle",
@@ -79,7 +80,12 @@ await page.getByRole("button", { name: "閉じる", exact: true }).click();
 await page.getByRole("button", { name: "一覧", exact: true }).click();
 await page.getByRole("button", { name: "＋ 教材を追加", exact: true }).click();
 await page
-  .getByRole("button", { name: "テンプレートを入れる", exact: true })
+  .getByRole("button", { name: "AIに渡す指示文を見る・コピーする →" })
+  .click();
+assert.ok((await page.locator("#ai-guide").inputValue()).includes("coverage"));
+await page.getByRole("button", { name: "教材を追加する", exact: true }).click();
+await page
+  .getByRole("button", { name: "JSONの見本を入れる", exact: true })
   .click();
 await page.getByRole("button", { name: "内容を確認", exact: true }).click();
 await page
@@ -166,6 +172,19 @@ await page.screenshot({ path: "/tmp/memory-mobile.png", fullPage: true });
 assert.ok(
   await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
 );
+await page.getByRole("button", { name: "← 学習を中断", exact: true }).click();
+await page
+  .getByRole("button", { name: "教材設定", exact: true })
+  .last()
+  .click();
+await page.getByRole("button", { name: "教材を削除", exact: true }).click();
+await expect(
+  page.getByText("この教材の問題、○×、学習途中の記録を削除します。"),
+).toBeVisible();
+await page.getByRole("button", { name: "教材を削除する", exact: true }).click();
+await expect(
+  page.getByRole("heading", { name: "自分の単語帳", exact: true }),
+).toHaveCount(0);
 assert.deepEqual(errors, []);
 await browser.close();
 console.log(

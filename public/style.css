@@ -1241,3 +1241,36 @@ dialog ~ #toast {
     justify-content: space-between;
   }
 }
+
+.option-group[hidden] {
+  display: none;
+}
+.option-buttons label[hidden] {
+  display: none;
+}
+.compact-settings {
+  margin-top: 10px;
+}
+.ai-guide-button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 16px 0 12px;
+  border-color: var(--green);
+  color: var(--text);
+  background: var(--soft);
+}
+.danger {
+  color: #a83730;
+  border-color: #cb9b96;
+}
+.danger:hover {
+  background: #f8e7e4;
+}
+[data-theme="dark"] .danger {
+  color: #ffb8ac;
+  border-color: #a65a51;
+}
+[data-theme="dark"] .danger:hover {
+  background: #52332f;
+}

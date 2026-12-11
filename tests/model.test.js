@@ -27,7 +27,9 @@ test("marks are isolated between library and individual tests", () => {
   const parts = [{ deckId: "sample-english", ranges: [[1, 8]] }];
   assert.equal(selectCards(state, parts, "test:monday", "cross", 4).length, 1);
   assert.equal(selectCards(state, parts, "test:friday", "cross", 1).length, 0);
-  assert.equal(selectCards(state, parts, "library", "circle", 1).length, 0);
+  assert.equal(selectCards(state, parts, "library", "circle", 1).length, 8);
+  assert.equal(selectCards(state, parts, "test:monday", "circle", 1).length, 7);
+  assert.equal(selectCards(state, parts, "test:monday", "circle", 0).length, 7);
 });
 test("choices retain textbook order and alternate choices contain exactly one answer", () => {
   const card = sampleState().decks[2].cards[0];

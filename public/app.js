@@ -188,8 +188,8 @@ function calendarView() {
     "",
   )}</div><p class="footnote">日付をタップしてテストを登録できます。</p>`;
 }
-function optionGroup(name, label, choices) {
-  return `<fieldset class="option-group"><legend>${label}</legend><div class="option-buttons">${choices.map(([value, text], index) => `<label><input type="radio" name="${name}" value="${value}" ${index === 0 ? "checked" : ""}><span>${text}</span></label>`).join("")}</div></fieldset>`;
+function optionGroup(name, label, choices, selected = choices[0][0]) {
+  return `<fieldset class="option-group"><legend>${label}</legend><div class="option-buttons">${choices.map(([value, text]) => `<label><input type="radio" name="${name}" value="${value}" ${value === selected ? "checked" : ""}><span>${text}</span></label>`).join("")}</div></fieldset>`;
 }
 function configure(key) {
   const parts = partsFor(key);
@@ -202,23 +202,41 @@ function configure(key) {
         ["circle", "○で絞る"],
         ["cross", "×で絞る"],
       ],
-    )}${optionGroup("threshold", "印がいくつ以上", [
-      ["1", "１以上"],
-      ["2", "２以上"],
-      ["3", "３以上"],
-      ["4", "４以上（×）"],
-    ])}${optionGroup("order", "出題順", [
+    )}${optionGroup(
+      "threshold",
+      "○の数が１以下",
+      [
+        ["0", "０"],
+        ["1", "１"],
+        ["2", "２"],
+        ["3", "３"],
+        ["4", "４"],
+      ],
+      "1",
+    )}${optionGroup("order", "出題順", [
       ["ordered", "順番に"],
       ["random", "ランダム"],
-    ])}${optionGroup("mode", "学習形式", [
-      ["default", "教材の設定"],
-      ["flash", "暗記カード"],
-      ["choice", "四択"],
-    ])}${optionGroup("alternate", "四択の選択肢", [
-      ["original", "教材通り"],
-      ["random", "追加候補から選ぶ"],
-    ])}<p class="muted">四択の選択肢が不足する問題は暗記カードで出題します。</p><button class="primary wide">新しく始める</button></form>${state.sessions[key] ? `<button class="wide" data-action="resume" data-key="${escape(key)}">保存した続きから再開</button>` : ""}`,
+    ])}<div class="form-grid compact-settings"><label>学習形式<select name="mode"><option value="default">教材の設定</option><option value="flash">暗記カード</option><option value="choice">四択</option></select></label><label>四択の選択肢<select name="alternate"><option value="original">教材通り</option><option value="random">追加候補から選ぶ</option></select></label></div><p class="muted">四択の選択肢が不足する問題は暗記カードで出題します。</p><button class="primary wide">新しく始める</button></form>${state.sessions[key] ? `<button class="wide" data-action="resume" data-key="${escape(key)}">保存した続きから再開</button>` : ""}`,
   );
+  syncFilterControls();
+}
+function syncFilterControls() {
+  const form = document.querySelector("#study-form");
+  if (!form) return;
+  const filter = form.querySelector('input[name="filter"]:checked').value;
+  const fieldset = form
+    .querySelector('input[name="threshold"]')
+    .closest("fieldset");
+  fieldset.hidden = filter === "all";
+  fieldset.querySelector("legend").textContent =
+    filter === "circle" ? "○の数がいくつ以下" : "×の数がいくつ以上";
+  for (const input of fieldset.querySelectorAll("input"))
+    input.closest("label").hidden =
+      (filter === "circle" && input.value === "4") ||
+      (filter === "cross" && input.value === "0");
+  const checked = fieldset.querySelector('input[name="threshold"]:checked');
+  if (checked.closest("label").hidden)
+    fieldset.querySelector('input[name="threshold"][value="1"]').checked = true;
 }
 function start(
   key,
@@ -333,6 +351,7 @@ const template = {
       id: "my-book-001",
       name: "自分の単語帳",
       mode: "flash",
+      coverage: { start: 1, end: 1, pages: "p.12" },
       cards: [
         {
           id: "word-001",
@@ -352,7 +371,7 @@ function importDialog() {
   pendingImport = null;
   importTarget = "auto";
   showDialog(
-    `<h2>教材をインポート</h2><p>JSONを貼り付けるか、ファイルを選んでください。少しずつ同じ教材へ追加できます。</p><button data-action="template">テンプレートを入れる</button> <button data-action="ai-prompt">AI用の抽出指示を表示</button> <button data-action="format-guide">入力形式を見る</button><form id="import-form"><label>JSONデータ<textarea name="json" rows="9" required placeholder='{"version":1,"type":"decks","decks":[…]}'></textarea></label><label>ファイルから読み込む<input type="file" accept=".json,application/json" data-file="import"></label><label>追加先<select name="target"><option value="auto">JSONの教材IDで自動判定</option>${state.decks.map((deck) => `<option value="${escape(deck.id)}">${escape(deck.name)}に追加</option>`).join("")}</select></label><label>学習形式<select name="mode"><option value="preserve">データの設定を使う</option><option value="flash">暗記カード</option><option value="choice">四択</option></select></label><button class="primary wide">内容を確認</button></form><div id="import-preview"></div>`,
+    `<h2>教材をインポート</h2><p>JSONを貼り付けるか、ファイルを選んでください。少しずつ同じ教材へ追加できます。</p><button class="ai-guide-button" data-action="format-guide">AIに渡す指示文を見る・コピーする →</button><button data-action="template">JSONの見本を入れる</button><form id="import-form"><label>JSONデータ<textarea name="json" rows="9" required placeholder='{"version":1,"type":"decks","decks":[…]}'></textarea></label><label>ファイルから読み込む<input type="file" accept=".json,application/json" data-file="import"></label><label>追加先<select name="target"><option value="auto">JSONの教材IDで自動判定</option>${state.decks.map((deck) => `<option value="${escape(deck.id)}">${escape(deck.name)}に追加</option>`).join("")}</select></label><label>学習形式<select name="mode"><option value="preserve">データの設定を使う</option><option value="flash">暗記カード</option><option value="choice">四択</option></select></label><button class="primary wide">内容を確認</button></form><div id="import-preview"></div>`,
   );
 }
 function transferDialog() {
@@ -396,7 +415,7 @@ function download(payload) {
 function deckEditor(id) {
   const deck = deckById(id);
   showDialog(
-    `<h2>教材設定</h2><form id="deck-form" data-id="${escape(id)}"><label>教材名<input name="name" value="${escape(deck.name)}" required></label><label>標準の学習形式<select name="mode"><option value="flash" ${deck.mode === "flash" ? "selected" : ""}>暗記カード</option><option value="choice" ${deck.mode === "choice" ? "selected" : ""}>四択</option></select></label><label>表紙画像<input type="file" name="cover" accept="image/png,image/jpeg,image/webp"></label><button class="primary wide">保存</button></form>`,
+    `<h2>教材設定</h2><form id="deck-form" data-id="${escape(id)}"><label>教材名<input name="name" value="${escape(deck.name)}" required></label><label>標準の学習形式<select name="mode"><option value="flash" ${deck.mode === "flash" ? "selected" : ""}>暗記カード</option><option value="choice" ${deck.mode === "choice" ? "selected" : ""}>四択</option></select></label><label>表紙画像<input type="file" name="cover" accept="image/png,image/jpeg,image/webp"></label><button class="primary wide">保存</button></form><button class="danger wide" data-action="delete-deck" data-id="${escape(id)}">教材を削除</button>`,
   );
 }
 async function handleAction(button) {
@@ -415,6 +434,38 @@ async function handleAction(button) {
     render();
   }
   if (action === "import") importDialog();
+  if (action === "delete-deck") {
+    const deck = deckById(button.dataset.id);
+    showDialog(
+      `<h2>${escape(deck.name)}を削除</h2><p>この教材の問題、○×、学習途中の記録を削除します。この教材だけを使うテスト予定も削除されます。</p><p>残したい場合は先にデータ移行画面で書き出してください。</p><button class="danger wide" data-action="confirm-delete-deck" data-id="${escape(deck.id)}">教材を削除する</button>`,
+    );
+  }
+  if (action === "confirm-delete-deck") {
+    const id = button.dataset.id;
+    state.decks = state.decks.filter((deck) => deck.id !== id);
+    for (const scope of Object.values(state.marks)) delete scope[id];
+    for (const [key, session] of Object.entries(state.sessions))
+      if (session.items.some((item) => item.deckId === id))
+        delete state.sessions[key];
+    const removedTests = state.tests.filter((test) =>
+      test.parts.every((part) => part.deckId === id),
+    );
+    state.tests = state.tests
+      .filter((test) => !removedTests.includes(test))
+      .map((test) => ({
+        ...test,
+        parts: test.parts.filter((part) => part.deckId !== id),
+      }));
+    for (const test of removedTests) {
+      delete state.marks["test:" + test.id];
+      delete state.sessions["test:" + test.id];
+    }
+    delete state.sessions["deck:" + id];
+    await save();
+    modal.close();
+    render();
+    toast("教材を削除しました。");
+  }
   if (action === "transfer") transferDialog();
   if (action === "configure") configure(key);
   if (action === "quick-start") start(key, partsFor(key));
@@ -514,11 +565,6 @@ ${JSON.stringify(template, null, 2)}`;
     await navigator.clipboard.writeText(modal.querySelector("#ai-guide").value);
     toast("指示文をコピーしました。");
   }
-  if (action === "ai-prompt") {
-    modal.querySelector("textarea").value =
-      `提供した教材から問題を抽出し、次のJSON形式だけで出力してください。番号と正解を確認し、読めない内容を推測で補わず報告してください。今回作った番号とページをcoverageに書いてください。既存教材に追加するなら同じ教材idで今回分だけを書いてください。idは教材内で一意にし、更新時にも維持してください。modeはflashまたはchoice。choicesは問題集に載っている順番の４つの選択肢（正解を含む）、distractorsはその問題で明確に不正解となる追加候補３つ以上です。単語カードでは両方を空配列にしてください。解説や関連語がある場合はexplanationとrelatedに文字列で入れてください。\n${JSON.stringify(template, null, 2)}`;
-    toast("抽出指示を表示しました。コピーしてAIに渡してください。");
-  }
   if (action === "confirm-import") {
     if (!pendingImport) return;
     const changed = new Set();
@@ -572,6 +618,7 @@ document.addEventListener("click", (event) => {
   if (button) handleAction(button).catch((error) => toast(error.message));
 });
 document.addEventListener("input", (event) => {
+  if (event.target.name === "filter") syncFilterControls();
   const row = event.target.closest(".range-row");
   if (!row) return;
   const pairs = [

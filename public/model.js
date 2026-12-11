@@ -48,7 +48,10 @@ export function selectCards(
           };
           return (
             inRanges(card.number, part.ranges) &&
-            (filter === "all" || mark[filter] >= threshold)
+            (filter === "all" ||
+              (filter === "circle"
+                ? mark.circle <= threshold
+                : mark.cross >= threshold))
           );
         })
         .sort((a, b) => a.number - b.number)
@@ -118,8 +121,22 @@ export function validateDeck(raw) {
     /^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(raw.cover)
       ? raw.cover
       : "";
-  const imports = Array.isArray(raw.imports) ? raw.imports : raw.coverage ? [raw.coverage] : [];
-  if (imports.some((part) => !part || !Number.isInteger(part.start) || !Number.isInteger(part.end) || part.start < 1 || part.end < part.start || (part.pages !== undefined && typeof part.pages !== "string")))
+  const imports = Array.isArray(raw.imports)
+    ? raw.imports
+    : raw.coverage
+      ? [raw.coverage]
+      : [];
+  if (
+    imports.some(
+      (part) =>
+        !part ||
+        !Number.isInteger(part.start) ||
+        !Number.isInteger(part.end) ||
+        part.start < 1 ||
+        part.end < part.start ||
+        (part.pages !== undefined && typeof part.pages !== "string"),
+    )
+  )
     throw new Error("取り込み範囲を確認してください。");
   return {
     id: validateId(typeof raw.id === "string" && raw.id ? raw.id : uid()),

@@ -24,3 +24,18 @@ jobs:
           path: public
       - id: deploy
         uses: actions/deploy-pages@v4
+      - name: Check published app
+        env:
+          PAGE_URL: ${{ steps.deploy.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          for attempt in {1..18}; do
+            if curl --fail --silent --show-error --max-time 15 "$PAGE_URL" -o /tmp/study-page.html; then
+              break
+            fi
+            sleep 10
+          done
+          grep -q '余白' /tmp/study-page.html
+          for asset in app.js model.js style.css sw.js manifest.webmanifest icon-192.png; do
+            curl --fail --silent --show-error --max-time 15 -o /dev/null "${PAGE_URL%/}/$asset"
+          done

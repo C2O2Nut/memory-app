@@ -1,0 +1,120 @@
+import { chromium, expect } from "@playwright/test";
+import assert from "node:assert/strict";
+const browser = await chromium.launch({
+  executablePath: "/usr/bin/chromium",
+  headless: true,
+  args: ["--no-sandbox"],
+});
+const context = await browser.newContext({
+  viewport: { width: 1280, height: 900 },
+});
+const page = await context.newPage();
+const errors = [];
+page.on("pageerror", (error) => errors.push(error.message));
+await page.goto("http://localhost:3000");
+await page.getByRole("heading", { name: "教材一覧", exact: true }).waitFor();
+await page.screenshot({ path: "/tmp/memory-desktop.png", fullPage: true });
+await page.getByRole("button", { name: "表示色を切り替える" }).last().click();
+assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+await page.screenshot({ path: "/tmp/memory-dark.png", fullPage: true });
+await page.reload();
+assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+await page.getByRole("button", { name: "表示色を切り替える" }).last().click();
+await page.getByRole("button", { name: "調整 ↗" }).first().click();
+await page.getByText("○で絞る", { exact: true }).click();
+assert.equal(await page.locator('input[name="filter"]:checked').inputValue(), "circle");
+await page.getByRole("button", { name: "閉じる", exact: true }).click();
+
+await page
+  .getByRole("button", { name: "英単語の小さなノートを学習", exact: true })
+  .click();
+await page.getByRole("button", { name: "○3", exact: true }).click();
+await page.getByRole("button", { name: "×4", exact: true }).click();
+await expect(page.locator("main .circle .filled")).toHaveCount(3);
+await expect(page.locator("main .cross .filled")).toHaveCount(4);
+await page.getByRole("button", { name: "タップして答えを見る" }).click();
+assert.ok(await page.getByText("残り7問", { exact: true }).isVisible());
+await page.getByRole("button", { name: "次の問題 →", exact: true }).click();
+await page.getByRole("button", { name: "前の○×を編集", exact: true }).click();
+await page.getByRole("button", { name: "前の問題の×2", exact: true }).click();
+await expect(page.locator("dialog .cross .filled")).toHaveCount(2);
+await page.getByRole("button", { name: "閉じる", exact: true }).click();
+await page.getByRole("button", { name: "← 前の問題", exact: true }).click();
+await expect(page.locator("main .cross .filled")).toHaveCount(2);
+await page.getByRole("button", { name: "← 学習を中断", exact: true }).click();
+await page.reload();
+await page.getByRole("button", { name: "続きから", exact: true }).click();
+await expect(page.locator("main .circle .filled")).toHaveCount(3);
+await page.getByRole("button", { name: "← 学習を中断", exact: true }).click();
+await page.getByRole("button", { name: "小テスト", exact: true }).click();
+await page
+  .getByRole("button", { name: "＋ テストを登録", exact: true })
+  .click();
+await page.getByLabel("テスト名", { exact: true }).fill("明日のテスト");
+await page.getByLabel("英単語の小さなノート", { exact: true }).check();
+await page
+  .getByLabel("英単語の小さなノートの範囲", { exact: true })
+  .fill("1-2, 5-6");
+await page.getByRole("button", { name: "予定を保存", exact: true }).click();
+await page.getByRole("button", { name: "学習する →", exact: true }).click();
+await expect(page.locator("main .circle .filled")).toHaveCount(0);
+assert.ok(await page.getByText("残り4問", { exact: true }).isVisible());
+await page.getByRole("button", { name: "○2", exact: true }).click();
+await page.getByRole("button", { name: "← 学習を中断", exact: true }).click();
+await page.getByRole("button", { name: "⇄ データを移す", exact: true }).click();
+await page
+  .getByRole("button", { name: "○×の文字列を作る", exact: true })
+  .click();
+const code = await page.locator("#export-text").inputValue();
+assert.ok(code.startsWith("YHK1."));
+await page.getByRole("button", { name: "閉じる", exact: true }).click();
+await page.getByRole("button", { name: "一覧", exact: true }).click();
+await page.getByRole("button", { name: "＋ 教材を追加", exact: true }).click();
+await page
+  .getByRole("button", { name: "テンプレートを入れる", exact: true })
+  .click();
+await page.getByRole("button", { name: "内容を確認", exact: true }).click();
+await page
+  .getByRole("button", { name: "この内容で取り込む", exact: true })
+  .click();
+await page
+  .getByRole("heading", { name: "自分の単語帳", exact: true })
+  .waitFor();
+const other = await browser.newContext();
+const otherPage = await other.newPage();
+await otherPage.goto("http://localhost:3000");
+await otherPage.getByRole("button", { name: "⇄ データを移す", exact: true }).click();
+await otherPage.locator("#marks-form textarea").fill(code);
+await otherPage.getByRole("button", { name: "取り込み内容を確認", exact: true }).click();
+await otherPage.getByRole("button", { name: "取り込む", exact: true }).click();
+await otherPage.getByRole("button", { name: "英単語の小さなノートを学習", exact: true }).click();
+await expect(otherPage.locator("main .circle .filled")).toHaveCount(3);
+await otherPage.getByRole("button", { name: "← 学習を中断", exact: true }).click();
+await otherPage.getByRole("button", { name: "小テスト", exact: true }).click();
+await otherPage.getByRole("button", { name: "学習する →", exact: true }).click();
+await expect(otherPage.locator("main .circle .filled")).toHaveCount(2);
+await other.close();
+await page.getByRole("button", { name: "英文法の基礎を学習", exact: true }).click();
+await page.getByRole("button", { name: "goes", exact: true }).click();
+await expect(page.locator(".choices .correct")).toHaveText("goes");
+await expect(page.locator("main .circle .filled")).toHaveCount(0);
+await page.getByRole("button", { name: "← 学習を中断", exact: true }).click();
+await page.evaluate(() => navigator.serviceWorker.ready);
+await context.setOffline(true);
+await page.reload();
+await page.getByRole("heading", { name: "教材一覧", exact: true }).waitFor();
+await page
+  .getByRole("button", { name: "自分の単語帳を学習", exact: true })
+  .click();
+await page.getByRole("button", { name: "タップして答えを見る" }).click();
+await page.getByRole("heading", { name: "例", exact: true }).waitFor();
+await page.setViewportSize({ width: 390, height: 844 });
+await page.screenshot({ path: "/tmp/memory-mobile.png", fullPage: true });
+assert.ok(
+  await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+);
+assert.deepEqual(errors, []);
+await browser.close();
+console.log(
+  "Browser checks passed: marks, history, resume, disjoint test, isolation, import/export, offline, mobile.",
+);

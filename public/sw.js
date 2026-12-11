@@ -1,13 +1,13 @@
-const CACHE = "yohaku-v5";
+const CACHE = "yohaku-v6";
 const FILES = [
-  "/",
-  "/index.html",
-  "/app.js",
-  "/model.js",
-  "/style.css",
-  "/manifest.webmanifest",
-  "/icon-192.png",
-  "/icon-512.png",
+  "./",
+  "./index.html",
+  "./app.js",
+  "./model.js",
+  "./style.css",
+  "./manifest.webmanifest",
+  "./icon-192.png",
+  "./icon-512.png",
 ];
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -23,7 +23,9 @@ self.addEventListener("activate", (event) => {
       .keys()
       .then((keys) =>
         Promise.all(
-          keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)),
+          keys
+            .filter((key) => key.startsWith("yohaku-") && key !== CACHE)
+            .map((key) => caches.delete(key)),
         ),
       )
       .then(() => self.clients.claim()),

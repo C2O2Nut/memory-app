@@ -122,7 +122,7 @@ function shell(content, studying = false) {
     app.innerHTML = `<main class="study-main">${content}</main>`;
     return;
   }
-  app.innerHTML = `<aside><a class="brand" href="/">余白<span>学習ノート</span></a><nav>${[
+  app.innerHTML = `<aside><a class="brand" href="./">余白<span>学習ノート</span></a><nav>${[
     ["library", "▤", "一覧"],
     ["quiz", "✓", "小テスト"],
     ["exam", "▧", "定期テスト"],
@@ -793,7 +793,7 @@ document.addEventListener("submit", async (event) => {
 render();
 if ("serviceWorker" in navigator)
   navigator.serviceWorker
-    .register("/sw.js")
+    .register("./sw.js")
     .catch(() =>
       toast("オフライン準備に失敗しました。接続中に再読み込みしてください。"),
     );

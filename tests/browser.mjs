@@ -1,5 +1,6 @@
 import { chromium, expect } from "@playwright/test";
 import assert from "node:assert/strict";
+const baseUrl = process.env.APP_URL || "http://localhost:3000";
 const browser = await chromium.launch({
   executablePath: "/usr/bin/chromium",
   headless: true,
@@ -11,7 +12,7 @@ const context = await browser.newContext({
 const page = await context.newPage();
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
-await page.goto("http://localhost:3000");
+await page.goto(baseUrl);
 await page.getByRole("heading", { name: "教材一覧", exact: true }).waitFor();
 await page.screenshot({ path: "/tmp/memory-desktop.png", fullPage: true });
 await page.getByRole("button", { name: "表示色を切り替える" }).last().click();
@@ -127,7 +128,7 @@ await page.getByRole("button", { name: "← 学習を中断", exact: true }).cli
 
 const other = await browser.newContext();
 const otherPage = await other.newPage();
-await otherPage.goto("http://localhost:3000");
+await otherPage.goto(baseUrl);
 await otherPage
   .getByRole("button", { name: "⇄ データを移す", exact: true })
   .click();

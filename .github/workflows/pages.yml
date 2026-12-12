@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Stamp version from commit
+        run: node scripts/stamp-version.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -36,6 +38,6 @@ jobs:
             sleep 10
           done
           grep -q '余白' /tmp/study-page.html
-          for asset in app.js model.js style.css sw.js manifest.webmanifest icon-192.png; do
+          for asset in app.js model.js style.css sw.js version.json manifest.webmanifest icon-192.png; do
             curl --fail --silent --show-error --max-time 15 -o /dev/null "${PAGE_URL%/}/$asset"
           done

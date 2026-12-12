@@ -118,6 +118,17 @@ nav button.current {
   font-size: 11px;
   text-align: center;
 }
+.version-status {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.study-main > .version-status {
+  display: block;
+  margin: 16px auto 0;
+  max-width: 800px;
+  text-align: right;
+}
 main {
   margin-left: 232px;
   padding: 50px clamp(24px, 5vw, 80px);

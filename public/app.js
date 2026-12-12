@@ -13,6 +13,26 @@ import {
 } from "./model.js";
 const app = document.querySelector("#app");
 const modal = document.querySelector("#modal");
+const buildVersion = "__BUILD_VERSION__";
+let publishedVersion = null;
+const versionText = () =>
+  `版 ${buildVersion === ["__BUILD", "_VERSION__"].join("") ? "開発版" : buildVersion}${publishedVersion && publishedVersion !== buildVersion ? ` · 新版 ${publishedVersion}` : publishedVersion ? " · 最新" : ""}`;
+function updateVersionText() {
+  document.querySelector("#version-status")?.replaceChildren(versionText());
+}
+async function checkVersion() {
+  try {
+    const response = await fetch(`./version.json?t=${Date.now()}`, { cache: "no-store" });
+    if (!response.ok) return;
+    const data = await response.json();
+    if (typeof data.version === "string") publishedVersion = data.version;
+    updateVersionText();
+  } catch {
+    // The current version remains visible while studying offline.
+    publishedVersion = null;
+    updateVersionText();
+  }
+}
 const escape = (value) =>
   String(value ?? "").replace(
     /[&<>"']/g,
@@ -120,7 +140,7 @@ function scopeFor(key) {
 }
 function shell(content, studying = false) {
   if (studying) {
-    app.innerHTML = `<main class="study-main">${content}</main>`;
+    app.innerHTML = `<main class="study-main">${content}<small id="version-status" class="version-status">${versionText()}</small></main>`;
     return;
   }
   app.innerHTML = `<aside><a class="brand" href="./">余白<span>学習ノート</span></a><nav>${[
@@ -146,7 +166,7 @@ function render() {
     calendar: ["学ぶ予定を、見渡そう。", "カレンダー"],
   };
   shell(
-    `<header><div><p class="eyebrow">${titles[tab][0]}</p><h1>${titles[tab][1]}</h1></div><div class="header-actions"><button class="theme-header" data-action="theme" aria-label="表示色を切り替える">${theme === "dark" ? "☀ 明るい色" : "☾ 黒い色"}</button><button class="primary" data-action="${tab === "library" ? "import" : "new-test"}">＋ ${tab === "library" ? "教材を追加" : "テストを登録"}</button></div></header>${tab === "library" ? libraryView() : tab === "calendar" ? calendarView() : testsView()}`,
+    `<header><div><p class="eyebrow">${titles[tab][0]}</p><h1>${titles[tab][1]}</h1><small id="version-status" class="version-status">${versionText()}</small></div><div class="header-actions"><button class="theme-header" data-action="theme" aria-label="表示色を切り替える">${theme === "dark" ? "☀ 明るい色" : "☾ 黒い色"}</button><button class="primary" data-action="${tab === "library" ? "import" : "new-test"}">＋ ${tab === "library" ? "教材を追加" : "テストを登録"}</button></div></header>${tab === "library" ? libraryView() : tab === "calendar" ? calendarView() : testsView()}`,
   );
 }
 function deckCard(deck, index) {
@@ -793,6 +813,15 @@ document.addEventListener("submit", async (event) => {
   }
 });
 render();
+checkVersion();
+window.addEventListener("online", checkVersion);
+window.addEventListener("offline", () => {
+  publishedVersion = null;
+  updateVersionText();
+});
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) checkVersion();
+});
 if ("serviceWorker" in navigator)
   navigator.serviceWorker
     .register("./sw.js")

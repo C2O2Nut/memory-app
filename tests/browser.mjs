@@ -14,6 +14,7 @@ const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
 await page.goto(baseUrl);
 await page.getByRole("heading", { name: "教材一覧", exact: true }).waitFor();
+await expect(page.locator("#version-status")).toContainText("版 ");
 await page.screenshot({ path: "/tmp/memory-desktop.png", fullPage: true });
 await page.getByRole("button", { name: "表示色を切り替える" }).last().click();
 assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");

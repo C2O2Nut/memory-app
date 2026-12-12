@@ -317,8 +317,12 @@ function renderStudy() {
         ? "学習を終える"
         : "次の問題 →"
       : "タップして答えを見る";
+  const previousItem = session.index > 0 ? session.items[session.index - 1] : null;
+  const previousCard = previousItem
+    ? deckById(previousItem.deckId).cards.find((candidate) => candidate.id === previousItem.cardId)
+    : null;
   shell(
-    `<div class="study-layout"><div class="study-top"><button data-action="leave">← 学習を中断</button><span>${escape(titleFor(active))}</span><span>${session.index + 1} / ${total}</span></div><div class="study-progress"><span>残り${total - seen}問</span><progress value="${seen}" max="${total}" aria-label="学習の進捗"></progress></div><section class="flashcard"><p class="eyebrow">${escape(deck.name)} · ${card.number}</p><h1>${escape(card.question)}</h1>${item.choices.length && !revealed ? `<div class="choices">${choiceButtons}</div>` : answer}<button class="study-advance" data-action="${advanceAction}" ${item.choices.length && !revealed ? "disabled" : ""}>${item.choices.length && !revealed ? "答えを選んでください" : advanceLabel}</button></section><div class="study-tools"><div class="study-heading">${markControls(item, scopeFor(active))}</div><div class="study-bottom"><button data-action="previous" ${session.index === 0 ? "disabled" : ""}>← 前の問題</button><button class="subtle" data-action="previous-mark" ${session.index === 0 ? "disabled" : ""}>前の○×を編集</button></div></div></div>`,
+    `<div class="study-layout"><div class="study-top"><button data-action="leave">← 学習を中断</button><span>${escape(titleFor(active))}</span><span>${session.index + 1} / ${total}</span></div><div class="study-progress"><span>残り${total - seen}問</span><progress value="${seen}" max="${total}" aria-label="学習の進捗"></progress></div><section class="flashcard"><p class="eyebrow">${escape(deck.name)} · ${card.number}</p><h1>${escape(card.question)}</h1>${item.choices.length && !revealed ? `<div class="choices">${choiceButtons}</div>` : answer}<button class="study-advance" data-action="${advanceAction}" ${item.choices.length && !revealed ? "disabled" : ""}>${item.choices.length && !revealed ? "答えを選んでください" : advanceLabel}</button></section><div class="study-tools"><div class="study-heading">${markControls(item, scopeFor(active))}</div>${previousItem ? `<div class="previous-inline" id="previous-controls"><span>前の問題 · ${previousCard.number}</span>${markControls(previousItem, scopeFor(active), true)}</div>` : ""}<div class="study-bottom"><button data-action="previous" ${session.index === 0 ? "disabled" : ""}>← 前の問題</button></div></div></div>`,
     true,
   );
 }
@@ -517,14 +521,6 @@ async function handleAction(button) {
       toast(`${count} / ${total}問を確認しました。おつかれさまでした。`);
     }
   }
-  if (action === "previous-mark") {
-    const session = state.sessions[active],
-      item = session.items[session.index - 1],
-      card = deckById(item.deckId).cards.find((c) => c.id === item.cardId);
-    showDialog(
-      `<h2>前の問題の印</h2><p>${escape(card.question)}</p><div id="previous-controls">${markControls(item, scopeFor(active), true)}</div>`,
-    );
-  }
   if (action === "mark") {
     const session = state.sessions[active],
       previous = button.dataset.previous === "true",
@@ -541,7 +537,7 @@ async function handleAction(button) {
     mark[type] = mark[type] === value ? 0 : value;
     save();
     if (previous)
-      document.querySelector("#previous-controls").innerHTML = markControls(
+      document.querySelector("#previous-controls .marks").outerHTML = markControls(
         item,
         scope,
         true,
